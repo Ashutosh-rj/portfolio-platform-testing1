@@ -1,0 +1,15 @@
+.env
+*.env.local
+**/target/
+**/.mvn/wrapper/maven-wrapper.jar
+**/node_modules/
+**/dist/
+deploy-compose.yml
+.idea/
+*.iml
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+**/surefire-reports/
+**/dependency-check-report.html

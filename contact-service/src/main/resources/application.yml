@@ -1,0 +1,244 @@
+#server:
+#  port: 8083
+#spring:
+#  application:
+#    name: contact-service
+#  datasource:
+#    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/contact_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+#    username: ${SPRING_DATASOURCE_USERNAME:root}
+#    password: ${SPRING_DATASOURCE_PASSWORD:root}
+#    driver-class-name: com.mysql.cj.jdbc.Driver
+#    hikari:
+#      connection-timeout: 20000
+#      maximum-pool-size: 10
+#      minimum-idle: 3
+#  jpa:
+#    hibernate:
+#      ddl-auto: update
+#    show-sql: false
+#    properties:
+#      hibernate:
+#        dialect: org.hibernate.dialect.MySQLDialect
+#eureka:
+#  client:
+#    service-url:
+#      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://eureka:eureka-secret@localhost:8761/eureka/}
+#  instance:
+#    prefer-ip-address: true
+#    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+#    instance-id: ${spring.application.name}:${server.port}
+#contact:
+#  spam:
+#    max-messages-per-ip-per-hour: ${CONTACT_SPAM_MAX-MESSAGES-PER-IP-PER-HOUR:3}
+#feign:
+#  circuitbreaker:
+#    enabled: true
+#  client:
+#    config:
+#      portfolio-service:
+#        connect-timeout: 2000
+#        read-timeout: 5000
+#resilience4j:
+#  circuitbreaker:
+#    instances:
+#      portfolio-service:
+#        failure-rate-threshold: 50
+#        minimum-number-of-calls: 5
+#        wait-duration-in-open-state: 10s
+#        permitted-number-of-calls-in-half-open-state: 3
+#        sliding-window-type: COUNT_BASED
+#        sliding-window-size: 10
+#  timelimiter:
+#    instances:
+#      portfolio-service:
+#        timeout-duration: 5s
+#management:
+#  endpoints:
+#    web:
+#      exposure:
+#        include: health,info
+#  endpoint:
+#    health:
+#      show-details: always
+#
+#
+#
+
+
+#server:
+#  port: 8083
+#spring:
+#  application:
+#    name: contact-service
+#  datasource:
+#    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/contact_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+#    username: ${SPRING_DATASOURCE_USERNAME:root}
+#    password: ${SPRING_DATASOURCE_PASSWORD:root}
+#    driver-class-name: com.mysql.cj.jdbc.Driver
+#    hikari:
+#      connection-timeout: 20000
+#      maximum-pool-size: 10
+#      minimum-idle: 3
+#  jpa:
+#    hibernate:
+#      ddl-auto: update
+#    show-sql: false
+#    properties:
+#      hibernate:
+#        dialect: org.hibernate.dialect.MySQLDialect
+#  mail:
+#    host: smtp.gmail.com
+#    port: 587
+#    username: ${MAIL_USERNAME}
+#    password: ${MAIL_PASSWORD}
+#    properties:
+#      mail:
+#        smtp:
+#          auth: true
+#          starttls:
+#            enable: true
+#            required: true
+#eureka:
+#  client:
+#    service-url:
+#      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://eureka:eureka-secret@localhost:8761/eureka/}
+#  instance:
+#    prefer-ip-address: true
+#    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+#    instance-id: ${spring.application.name}:${server.port}
+#contact:
+#  spam:
+#    max-messages-per-ip-per-hour: ${CONTACT_SPAM_MAX-MESSAGES-PER-IP-PER-HOUR:3}
+#feign:
+#  circuitbreaker:
+#    enabled: true
+#  client:
+#    config:
+#      portfolio-service:
+#        connect-timeout: 2000
+#        read-timeout: 5000
+#resilience4j:
+#  circuitbreaker:
+#    instances:
+#      portfolio-service:
+#        failure-rate-threshold: 50
+#        minimum-number-of-calls: 5
+#        wait-duration-in-open-state: 10s
+#        permitted-number-of-calls-in-half-open-state: 3
+#        sliding-window-type: COUNT_BASED
+#        sliding-window-size: 10
+#  timelimiter:
+#    instances:
+#      portfolio-service:
+#        timeout-duration: 5s
+#notification:
+#  mail:
+#    to: ashutoshsharma5161@gmail.com
+#    from: ${MAIL_USERNAME}
+#management:
+#  endpoints:
+#    web:
+#      exposure:
+#        include: health,info
+#  endpoint:
+#    health:
+#      show-details: always
+
+
+server:
+  port: 8083
+
+spring:
+  application:
+    name: contact-service
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/contact_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+    hikari:
+      connection-timeout: 20000
+      maximum-pool-size: 10
+      minimum-idle: 3
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+
+eureka:
+  client:
+    service-url:
+      #  CHANGED localhost → eureka-server
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://eureka:eureka-secret@eureka-server:8761/eureka/}
+
+  instance:
+    prefer-ip-address: true
+
+    #  CHANGED localhost → container/service hostname
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:contact-service}
+
+    instance-id: ${spring.application.name}:${server.port}
+
+contact:
+  spam:
+    max-messages-per-ip-per-hour: ${CONTACT_SPAM_MAX-MESSAGES-PER-IP-PER-HOUR:3}
+
+feign:
+  circuitbreaker:
+    enabled: true
+
+  client:
+    config:
+      portfolio-service:
+        connect-timeout: 2000
+        read-timeout: 5000
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      portfolio-service:
+        failure-rate-threshold: 50
+        minimum-number-of-calls: 5
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+
+  timelimiter:
+    instances:
+      portfolio-service:
+        timeout-duration: 5s
+
+notification:
+  mail:
+    to: ashutoshsharma5161@gmail.com
+    from: ${MAIL_USERNAME}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+  endpoint:
+    health:
+      show-details: always

@@ -1,0 +1,223 @@
+name: portfolio-platform
+
+x-spring-common: &spring-common
+  restart: unless-stopped
+  networks:
+    - backend
+  logging:
+    driver: "json-file"
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-healthcheck-defaults: &healthcheck-defaults
+  interval: 20s
+  timeout: 5s
+  retries: 5
+  start_period: 40s
+
+services:
+
+  mysql-auth:
+    image: mysql:8.0
+    container_name: mysql-auth
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_AUTH_DB}
+    ports: ["3307:3306"]
+    volumes:
+      - mysql-auth-data:/var/lib/mysql
+      - ./config/mysql/init-auth.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --default-authentication-plugin=mysql_native_password
+      --innodb-buffer-pool-size=256M
+    healthcheck:
+      test: ["CMD","mysqladmin","ping","-h","localhost","-u","root","-p${MYSQL_ROOT_PASSWORD}"]
+      <<: *healthcheck-defaults
+
+  mysql-portfolio:
+    image: mysql:8.0
+    container_name: mysql-portfolio
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_PORTFOLIO_DB}
+    ports: ["3308:3306"]
+    volumes:
+      - mysql-portfolio-data:/var/lib/mysql
+      - ./config/mysql/init-portfolio.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --default-authentication-plugin=mysql_native_password
+      --innodb-buffer-pool-size=256M
+    healthcheck:
+      test: ["CMD","mysqladmin","ping","-h","localhost","-u","root","-p${MYSQL_ROOT_PASSWORD}"]
+      <<: *healthcheck-defaults
+
+  mysql-contact:
+    image: mysql:8.0
+    container_name: mysql-contact
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_CONTACT_DB}
+    ports: ["3309:3306"]
+    volumes:
+      - mysql-contact-data:/var/lib/mysql
+      - ./config/mysql/init-contact.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --default-authentication-plugin=mysql_native_password
+      --innodb-buffer-pool-size=128M
+    healthcheck:
+      test: ["CMD","mysqladmin","ping","-h","localhost","-u","root","-p${MYSQL_ROOT_PASSWORD}"]
+      <<: *healthcheck-defaults
+
+  eureka-server:
+    build:
+      context: ./eureka-server
+      dockerfile: Dockerfile
+    image: portfolio/eureka-server:1.0.0
+    container_name: eureka-server
+    <<: *spring-common
+    ports: ["${EUREKA_PORT}:8761"]
+    environment:
+      SPRING_SECURITY_USER_NAME: ${EUREKA_USER}
+      SPRING_SECURITY_USER_PASSWORD: ${EUREKA_PASSWORD}
+      EUREKA_INSTANCE_HOSTNAME: eureka-server
+    healthcheck:
+      test: ["CMD","wget","-qO-","http://${EUREKA_USER}:${EUREKA_PASSWORD}@localhost:8761/actuator/health"]
+      <<: *healthcheck-defaults
+
+  auth-service:
+    build:
+      context: ./auth-service
+      dockerfile: Dockerfile
+    image: portfolio/auth-service:1.0.0
+    container_name: auth-service
+    <<: *spring-common
+    ports: ["${AUTH_PORT}:8081"]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-auth:3306/${MYSQL_AUTH_DB}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER}:${EUREKA_PASSWORD}@eureka-server:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: auth-service
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ACCESS-TOKEN-EXPIRATION: ${JWT_ACCESS_EXPIRATION}
+      JWT_REFRESH-TOKEN-EXPIRATION: ${JWT_REFRESH_EXPIRATION}
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom"
+    depends_on:
+      mysql-auth: {condition: service_healthy}
+      eureka-server: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","wget","-qO-","http://localhost:8081/actuator/health"]
+      <<: *healthcheck-defaults
+
+  portfolio-service:
+    build:
+      context: ./portfolio-service
+      dockerfile: Dockerfile
+    image: portfolio/portfolio-service:1.0.0
+    container_name: portfolio-service
+    <<: *spring-common
+    ports: ["${PORTFOLIO_PORT}:8082"]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-portfolio:3306/${MYSQL_PORTFOLIO_DB}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER}:${EUREKA_PASSWORD}@eureka-server:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: portfolio-service
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom"
+    depends_on:
+      mysql-portfolio: {condition: service_healthy}
+      eureka-server: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","wget","-qO-","http://localhost:8082/actuator/health"]
+      <<: *healthcheck-defaults
+
+  contact-service:
+    build:
+      context: ./contact-service
+      dockerfile: Dockerfile
+    image: portfolio/contact-service:1.0.0
+    container_name: contact-service
+    <<: *spring-common
+    ports: ["${CONTACT_PORT}:8083"]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-contact:3306/${MYSQL_CONTACT_DB}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER}:${EUREKA_PASSWORD}@eureka-server:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: contact-service
+      JAVA_OPTS: "-Xms128m -Xmx256m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom"
+      MAIL_USERNAME: ashutoshrj5161@gmail.com
+      MAIL_PASSWORD: yawi nbql audg cohg  # Gmail App Password (not your login password)
+#      NOTIFICATION_MAIL_TO: ashutoshsharma5161@gmail.com
+    depends_on:
+      mysql-contact: {condition: service_healthy}
+      eureka-server: {condition: service_healthy}
+      portfolio-service: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","wget","-qO-","http://localhost:8083/actuator/health"]
+      <<: *healthcheck-defaults
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    image: portfolio/api-gateway:1.0.0
+    container_name: api-gateway
+    <<: *spring-common
+    ports: ["${GATEWAY_PORT}:8080"]
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER}:${EUREKA_PASSWORD}@eureka-server:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: api-gateway
+      JWT_SECRET: ${JWT_SECRET}
+      JAVA_OPTS: "-Xms128m -Xmx256m -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom"
+    depends_on:
+      eureka-server: {condition: service_healthy}
+      auth-service: {condition: service_healthy}
+      portfolio-service: {condition: service_healthy}
+      contact-service: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","wget","-qO-","http://localhost:8080/actuator/health"]
+      <<: *healthcheck-defaults
+
+  portfolio-frontend:
+    build:
+      context: ./portfolio-frontend
+      dockerfile: Dockerfile
+    image: portfolio/frontend:1.0.0
+    container_name: portfolio-frontend
+    restart: unless-stopped
+    networks: [backend]
+    ports: ["${FRONTEND_PORT}:80"]
+    depends_on:
+      api-gateway: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","wget","-qO-","http://localhost:80"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  backend:
+    driver: bridge
+    name: portfolio-backend
+
+volumes:
+  mysql-auth-data:
+    name: portfolio-mysql-auth
+  mysql-portfolio-data:
+    name: portfolio-mysql-portfolio
+  mysql-contact-data:
+    name: portfolio-mysql-contact

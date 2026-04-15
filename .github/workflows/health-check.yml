@@ -1,0 +1,26 @@
+name: Production Health Check
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check frontend
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 https://yourportfolio.com)
+          [ "$STATUS" = "200" ] || exit 1
+
+      - name: Check API Gateway
+        run: |
+          curl -sf --max-time 10 https://yourportfolio.com/api/v1/portfolio/projects
+
+      - name: Alert on failure
+        if: failure()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: '{"text":"🚨 *Production health check FAILED* — one or more endpoints are unreachable."}'
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK

@@ -1,0 +1,24 @@
+# Automatically merged with docker-compose.yml during local dev.
+# Do NOT use in production.
+services:
+  mysql-auth:
+    ports: ["3307:3306"]
+  mysql-portfolio:
+    ports: ["3308:3306"]
+  mysql-contact:
+    ports: ["3309:3306"]
+  api-gateway:
+    environment:
+      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_CLOUD_GATEWAY: DEBUG
+      LOGGING_LEVEL_COM_PORTFOLIO: DEBUG
+  auth-service:
+    environment:
+      LOGGING_LEVEL_COM_PORTFOLIO: DEBUG
+      SPRING_JPA_SHOW-SQL: "true"
+  portfolio-service:
+    environment:
+      LOGGING_LEVEL_COM_PORTFOLIO: DEBUG
+      SPRING_JPA_SHOW-SQL: "true"
+  contact-service:
+    environment:
+      LOGGING_LEVEL_COM_PORTFOLIO: DEBUG

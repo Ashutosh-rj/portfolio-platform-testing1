@@ -1,0 +1,254 @@
+name: CD — Build, Push & Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      service:
+        description: 'Service to deploy (all/eureka/gateway/auth/portfolio/contact/frontend)'
+        required: false
+        default: 'all'
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+env:
+  JAVA_VERSION: '21'
+  REGISTRY: docker.io
+  IMAGE_PREFIX: ${{ secrets.DOCKERHUB_USERNAME }}/portfolio
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      eureka:    ${{ steps.filter.outputs.eureka }}
+      gateway:   ${{ steps.filter.outputs.gateway }}
+      auth:      ${{ steps.filter.outputs.auth }}
+      portfolio: ${{ steps.filter.outputs.portfolio }}
+      contact:   ${{ steps.filter.outputs.contact }}
+      frontend:  ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            eureka:    ['eureka-server/**', 'docker-compose.yml']
+            gateway:   ['api-gateway/**',  'docker-compose.yml']
+            auth:      ['auth-service/**', 'docker-compose.yml']
+            portfolio: ['portfolio-service/**', 'docker-compose.yml']
+            contact:   ['contact-service/**', 'docker-compose.yml']
+            frontend:  ['portfolio-frontend/**', 'docker-compose.yml']
+
+  build-push-eureka:
+    name: Build eureka-server
+    needs: changes
+    if: needs.changes.outputs.eureka == 'true' || github.event.inputs.service == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { username: '${{ secrets.DOCKERHUB_USERNAME }}', password: '${{ secrets.DOCKERHUB_TOKEN }}' }
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_PREFIX }}-eureka-server
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest
+            type=raw,value=${{ github.run_number }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./eureka-server
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  build-push-gateway:
+    name: Build api-gateway
+    needs: changes
+    if: needs.changes.outputs.gateway == 'true' || github.event.inputs.service == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { username: '${{ secrets.DOCKERHUB_USERNAME }}', password: '${{ secrets.DOCKERHUB_TOKEN }}' }
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_PREFIX }}-api-gateway
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest
+            type=raw,value=${{ github.run_number }}
+      - uses: docker/build-push-action@v6
+        with: { context: ./api-gateway, push: true, tags: '${{ steps.meta.outputs.tags }}', cache-from: type=gha, cache-to: 'type=gha,mode=max' }
+
+  build-push-auth:
+    name: Build auth-service
+    needs: changes
+    if: needs.changes.outputs.auth == 'true' || github.event.inputs.service == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { username: '${{ secrets.DOCKERHUB_USERNAME }}', password: '${{ secrets.DOCKERHUB_TOKEN }}' }
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_PREFIX }}-auth-service
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest
+            type=raw,value=${{ github.run_number }}
+      - uses: docker/build-push-action@v6
+        with: { context: ./auth-service, push: true, tags: '${{ steps.meta.outputs.tags }}', cache-from: type=gha, cache-to: 'type=gha,mode=max' }
+
+  build-push-portfolio:
+    name: Build portfolio-service
+    needs: changes
+    if: needs.changes.outputs.portfolio == 'true' || github.event.inputs.service == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { username: '${{ secrets.DOCKERHUB_USERNAME }}', password: '${{ secrets.DOCKERHUB_TOKEN }}' }
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_PREFIX }}-portfolio-service
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest
+            type=raw,value=${{ github.run_number }}
+      - uses: docker/build-push-action@v6
+        with: { context: ./portfolio-service, push: true, tags: '${{ steps.meta.outputs.tags }}', cache-from: type=gha, cache-to: 'type=gha,mode=max' }
+
+  build-push-contact:
+    name: Build contact-service
+    needs: changes
+    if: needs.changes.outputs.contact == 'true' || github.event.inputs.service == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { username: '${{ secrets.DOCKERHUB_USERNAME }}', password: '${{ secrets.DOCKERHUB_TOKEN }}' }
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_PREFIX }}-contact-service
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest
+            type=raw,value=${{ github.run_number }}
+      - uses: docker/build-push-action@v6
+        with: { context: ./contact-service, push: true, tags: '${{ steps.meta.outputs.tags }}', cache-from: type=gha, cache-to: 'type=gha,mode=max' }
+
+  build-push-frontend:
+    name: Build frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || github.event.inputs.service == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { username: '${{ secrets.DOCKERHUB_USERNAME }}', password: '${{ secrets.DOCKERHUB_TOKEN }}' }
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_PREFIX }}-frontend
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest
+            type=raw,value=${{ github.run_number }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./portfolio-frontend
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          build-args: VITE_API_BASE_URL=https://yourportfolio.com
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to production
+    needs: [build-push-eureka, build-push-gateway, build-push-auth, build-push-portfolio, build-push-contact, build-push-frontend]
+    if: always() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://yourportfolio.com
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          IMAGE_PREFIX: ${{ env.IMAGE_PREFIX }}
+          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+          MYSQL_AUTH_DB: auth_db
+          MYSQL_PORTFOLIO_DB: portfolio_db
+          MYSQL_CONTACT_DB: contact_db
+          EUREKA_USER: ${{ secrets.EUREKA_USER }}
+          EUREKA_PASSWORD: ${{ secrets.EUREKA_PASSWORD }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          JWT_ACCESS_EXPIRATION: 86400000
+          JWT_REFRESH_EXPIRATION: 604800000
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          envs: IMAGE_PREFIX,MYSQL_ROOT_PASSWORD,MYSQL_AUTH_DB,MYSQL_PORTFOLIO_DB,MYSQL_CONTACT_DB,EUREKA_USER,EUREKA_PASSWORD,JWT_SECRET,JWT_ACCESS_EXPIRATION,JWT_REFRESH_EXPIRATION
+          script: |
+            set -e
+            cd /opt/portfolio
+            docker compose -f deploy-compose.yml pull
+            for svc in auth-service portfolio-service contact-service api-gateway portfolio-frontend; do
+              echo "==> Updating $svc"
+              docker compose -f deploy-compose.yml up -d --no-deps $svc
+              sleep 10
+            done
+            docker image prune -f
+            echo "==> Deployment complete"
+            docker compose -f deploy-compose.yml ps
+
+      - name: Verify health
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          script: |
+            sleep 30
+            curl -sf http://localhost:8080/actuator/health | grep -q '"status":"UP"'
+            echo "Health check passed"
+
+      - name: Notify success
+        if: success()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: '{"text":"✅ *Deployment #${{ github.run_number }} succeeded* — ${{ github.actor }} pushed to main"}'
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
+
+      - name: Notify failure
+        if: failure()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: '{"text":"❌ *Deployment #${{ github.run_number }} FAILED* — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View logs>"}'
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK

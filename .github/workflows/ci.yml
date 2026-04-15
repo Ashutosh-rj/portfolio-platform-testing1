@@ -1,0 +1,191 @@
+name: CI — Build & Test
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [develop]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: '21'
+  NODE_VERSION: '20'
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      eureka:    ${{ steps.filter.outputs.eureka }}
+      gateway:   ${{ steps.filter.outputs.gateway }}
+      auth:      ${{ steps.filter.outputs.auth }}
+      portfolio: ${{ steps.filter.outputs.portfolio }}
+      contact:   ${{ steps.filter.outputs.contact }}
+      frontend:  ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            eureka:
+              - 'eureka-server/**'
+            gateway:
+              - 'api-gateway/**'
+            auth:
+              - 'auth-service/**'
+            portfolio:
+              - 'portfolio-service/**'
+            contact:
+              - 'contact-service/**'
+            frontend:
+              - 'portfolio-frontend/**'
+
+  test-eureka:
+    name: Eureka Server
+    needs: changes
+    if: needs.changes.outputs.eureka == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: eureka-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+          cache: maven
+      - run: mvn clean verify -B
+
+  test-gateway:
+    name: API Gateway
+    needs: changes
+    if: needs.changes.outputs.gateway == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api-gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '${{ env.JAVA_VERSION }}', distribution: temurin, cache: maven }
+      - run: mvn clean verify -B
+
+  test-auth:
+    name: Auth Service
+    needs: changes
+    if: needs.changes.outputs.auth == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: auth-service
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: test_root
+          MYSQL_DATABASE: auth_db_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -u root -ptest_root"
+          --health-interval=10s --health-timeout=5s --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '${{ env.JAVA_VERSION }}', distribution: temurin, cache: maven }
+      - run: mvn clean verify -B
+        env:
+          SPRING_DATASOURCE_URL: jdbc:mysql://localhost:3306/auth_db_test?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+          SPRING_DATASOURCE_USERNAME: root
+          SPRING_DATASOURCE_PASSWORD: test_root
+          EUREKA_CLIENT_ENABLED: false
+          JWT_SECRET: dGVzdHNlY3JldGtleWZvcmNpY2RwaXBlbGluZXRlc3Rpbmcx
+
+  test-portfolio:
+    name: Portfolio Service
+    needs: changes
+    if: needs.changes.outputs.portfolio == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: portfolio-service
+    services:
+      mysql:
+        image: mysql:8.0
+        env: { MYSQL_ROOT_PASSWORD: test_root, MYSQL_DATABASE: portfolio_db_test }
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -u root -ptest_root"
+          --health-interval=10s --health-timeout=5s --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '${{ env.JAVA_VERSION }}', distribution: temurin, cache: maven }
+      - run: mvn clean verify -B
+        env:
+          SPRING_DATASOURCE_URL: jdbc:mysql://localhost:3306/portfolio_db_test?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+          SPRING_DATASOURCE_USERNAME: root
+          SPRING_DATASOURCE_PASSWORD: test_root
+          EUREKA_CLIENT_ENABLED: false
+
+  test-contact:
+    name: Contact Service
+    needs: changes
+    if: needs.changes.outputs.contact == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contact-service
+    services:
+      mysql:
+        image: mysql:8.0
+        env: { MYSQL_ROOT_PASSWORD: test_root, MYSQL_DATABASE: contact_db_test }
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -u root -ptest_root"
+          --health-interval=10s --health-timeout=5s --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '${{ env.JAVA_VERSION }}', distribution: temurin, cache: maven }
+      - run: mvn clean verify -B
+        env:
+          SPRING_DATASOURCE_URL: jdbc:mysql://localhost:3306/contact_db_test?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+          SPRING_DATASOURCE_USERNAME: root
+          SPRING_DATASOURCE_PASSWORD: test_root
+          EUREKA_CLIENT_ENABLED: false
+
+  test-frontend:
+    name: React Frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: portfolio-frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm, cache-dependency-path: portfolio-frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+        env: { VITE_API_BASE_URL: 'http://localhost:8080' }
+
+  ci-gate:
+    name: CI passed
+    needs: [test-eureka, test-gateway, test-auth, test-portfolio, test-contact, test-frontend]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check all jobs passed or were skipped
+        run: |
+          results='${{ toJSON(needs) }}'
+          if echo "$results" | grep -q '"result":"failure"'; then
+            echo "One or more CI jobs failed."
+            exit 1
+          fi
+          echo "All CI checks passed or were skipped."

@@ -1,0 +1,60 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:3000"
+              - "https://yourportfolio.com"
+            allowedMethods: [GET,POST,PUT,DELETE,OPTIONS]
+            allowedHeaders: "*"
+            allowCredentials: true
+            maxAge: 3600
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
+      routes:
+        - id: auth-service-public
+          uri: lb://auth-service
+          predicates: [Path=/api/v1/auth/**]
+        - id: portfolio-service-public
+          uri: lb://portfolio-service
+          predicates: [Path=/api/v1/portfolio/**, Method=GET]
+          filters: [RequestLoggingFilter]
+        - id: portfolio-service-admin
+          uri: lb://portfolio-service
+          predicates: [Path=/api/v1/portfolio/**, "Method=POST,PUT,DELETE"]
+          filters: [JwtAuthenticationFilter, RequestLoggingFilter]
+        - id: contact-service-public
+          uri: lb://contact-service
+          predicates: [Path=/api/v1/contact/send, Method=POST]
+          filters: [RequestLoggingFilter]
+        - id: contact-service-admin
+          uri: lb://contact-service
+          predicates: [Path=/api/v1/contact/admin/**]
+          filters: [JwtAuthenticationFilter, RequestLoggingFilter]
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://eureka:eureka-secret@localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    instance-id: ${spring.application.name}:${server.port}
+jwt:
+  secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+  expiration: 86400000
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      show-details: always
+    gateway:
+      enabled: true
